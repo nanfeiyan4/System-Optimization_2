@@ -1,0 +1,58 @@
+==57513== Cachegrind, a high-precision tracing profiler
+==57513== Copyright (C) 2002-2017, and GNU GPL'd, by Nicholas Nethercote et al.
+==57513== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==57513== Command: ./st.c3final --size 10 --testset main /tmp/cgf_10_c3.db
+==57513== 
+--57513-- warning: L3 cache found, using its data for the LL simulation.
+--57513-- warning: specified LL cache: line_size 64  assoc 11  total_size 34,603,008
+--57513-- warning: simulated LL cache: line_size 64  assoc 17  total_size 35,651,584
+-- Speedtest1 for SQLite 3.45.1 2024-01-30 16:01:20 e876e51a0ed5c5b3126f52e53204
+ 100 - 5000 INSERTs into table with no index.......................    0.458s
+ 110 - 5000 ordered INSERTS with one index/PK......................    0.401s
+ 120 - 5000 unordered INSERTS with one index/PK....................    0.384s
+ 130 - 25 SELECTS, numeric BETWEEN, unindexed......................    0.233s
+ 140 - 10 SELECTS, LIKE, unindexed.................................    0.383s
+ 142 - 10 SELECTS w/ORDER BY, unindexed............................    0.537s
+ 145 - 10 SELECTS w/ORDER BY and LIMIT, unindexed..................    0.347s
+ 150 - CREATE INDEX five times.....................................    0.361s
+ 160 - 1000 SELECTS, numeric BETWEEN, indexed......................    0.183s
+ 161 - 1000 SELECTS, numeric BETWEEN, PK...........................    0.168s
+ 170 - 1000 SELECTS, text BETWEEN, indexed.........................    0.353s
+ 180 - 5000 INSERTS with three indexes.............................    0.449s
+ 190 - DELETE and REFILL one table.................................    0.440s
+ 200 - VACUUM......................................................    0.423s
+ 210 - ALTER TABLE ADD COLUMN, and query...........................    0.044s
+ 230 - 1000 UPDATES, numeric BETWEEN, indexed......................    0.161s
+ 240 - 5000 UPDATES of individual rows.............................    0.261s
+ 250 - One big UPDATE of the whole 5000-row table..................    0.063s
+ 260 - Query added column after filling............................    0.011s
+ 270 - 1000 DELETEs, numeric BETWEEN, indexed......................    0.272s
+ 280 - 5000 DELETEs of individual rows.............................    0.266s
+ 290 - Refill two 5000-row tables using REPLACE....................    1.093s
+ 300 - Refill a 5000-row table using (b&1)==(a&1)..................    0.495s
+ 310 - 1000 four-ways joins........................................    0.595s
+ 320 - subquery in result set......................................    0.421s
+ 400 - 7000 REPLACE ops on an IPK..................................    0.418s
+ 410 - 7000 SELECTS on an IPK......................................    0.461s
+ 500 - 7000 REPLACE on TEXT PK.....................................    0.433s
+ 510 - 7000 SELECTS on a TEXT PK...................................    0.659s
+ 520 - 7000 SELECT DISTINCT........................................    0.274s
+ 980 - PRAGMA integrity_check......................................    0.947s
+ 990 - ANALYZE.....................................................    0.127s
+       TOTAL.......................................................   12.121s
+==57513== 
+==57513== I refs:        1,304,656,848
+==57513== I1  misses:        1,787,400
+==57513== LLi misses:            6,854
+==57513== I1  miss rate:          0.14%
+==57513== LLi miss rate:          0.00%
+==57513== 
+==57513== D refs:          541,628,381  (377,211,628 rd   + 164,416,753 wr)
+==57513== D1  misses:        4,751,696  (  3,934,798 rd   +     816,898 wr)
+==57513== LLd misses:           78,620  (      2,741 rd   +      75,879 wr)
+==57513== D1  miss rate:           0.9% (        1.0%     +         0.5%  )
+==57513== LLd miss rate:           0.0% (        0.0%     +         0.0%  )
+==57513== 
+==57513== LL refs:           6,539,096  (  5,722,198 rd   +     816,898 wr)
+==57513== LL misses:            85,474  (      9,595 rd   +      75,879 wr)
+==57513== LL miss rate:            0.0% (        0.0%     +         0.0%  )

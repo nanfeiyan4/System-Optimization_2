@@ -1,0 +1,23 @@
+BOLT-INFO: shared object or position-independent executable detected
+BOLT-INFO: Target architecture: x86_64
+BOLT-INFO: BOLT version: <unknown>
+BOLT-INFO: first alloc address is 0x0
+BOLT-INFO: creating new program header table at address 0xb000000, offset 0xb000000
+BOLT-INFO: enabling relocation mode
+BOLT-INFO: enabling lite mode
+BOLT-WARNING: Failed to analyze 1149 relocations
+BOLT-INFO: pre-processing profile using branch profile reader
+BOLT-INFO: forcing -jump-tables=move as PIC jump table was detected in function _ZN4llvm13X86AsmPrinter15emitInstructionEPKNS_12MachineInstrE/1(*2)
+BOLT-INFO: 22220 out of 273545 functions in the binary (8.1%) have non-empty execution profile
+BOLT-INFO: 155 functions with profile could not be optimized
+BOLT-INFO: profile for 1 objects was ignored
+BOLT-INFO: profile quality metrics for the hottest 1000 functions (reporting top 5% values): function CFG discontinuity 0.00%; call graph flow conservation gap 0.00%; CFG flow conservation gap 0.00% (weighted) 0.00% (worst); exception handling usage 0.00% (of total BBEC) 0.00% (of total InvokeEC)
+BOLT-INFO: 307461 instructions were shortened
+BOLT-INFO: removed 16133 empty blocks
+BOLT-INFO: UCE removed 1 blocks and 7 bytes of code
+BOLT-INFO: C3 guard: hot code footprint 58.6 KB < 80.0 KB; falling back to hfsort
+BOLT-INFO: SCTC: patched 223 tail calls (223 forward) tail calls (0 backward) from a total of 223 while removing 3 double jumps and removing 223 basic blocks totalling 1115 bytes of code. CTCs total execution count is 442997 and the number of times CTCs are taken is 300208
+BOLT-INFO: padding code to 0xc400000 to accommodate hot text
+BOLT-INFO: patched build-id (flipped first and last bits)
+BOLT-INFO: setting __hot_start to 0xb200000
+BOLT-INFO: setting __hot_end to 0xc2efa71

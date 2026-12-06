@@ -1,0 +1,396 @@
+diff --git a/bolt/include/bolt/Passes/HFSort.h b/bolt/include/bolt/Passes/HFSort.h
+index 2a35760..71ff0ed 100644
+--- a/bolt/include/bolt/Passes/HFSort.h
++++ b/bolt/include/bolt/Passes/HFSort.h
+@@ -90,6 +90,19 @@ std::vector<Cluster> pettisAndHansen(const CallGraph &Cg);
+ /* Group functions into clusters randomly. */
+ std::vector<Cluster> randomClusters(const CallGraph &Cg);
+ 
++/*
++ * Call-Chain Clustering (C^3) algorithm
++ * reference: G. Ottoni and B. Maher, "Optimizing Function Placement for
++ * Large-Scale Data-Center Applications", CGO '17
++ */
++std::vector<Cluster> callChainClustering(const CallGraph &Cg, double Alpha);
++
++/* Estimate the quality of a function layout. Higher is better. */
++double scoreLayout(const std::vector<Cluster> &Clusters, const CallGraph &Cg);
++
++/* Estimate the hot instruction footprint of a profile. */
++double computeHotSize(const CallGraph &Cg);
++
+ } // end namespace bolt
+ } // end namespace llvm
+ 
+diff --git a/bolt/include/bolt/Passes/ReorderFunctions.h b/bolt/include/bolt/Passes/ReorderFunctions.h
+index ce2e597..7e2bc53 100644
+--- a/bolt/include/bolt/Passes/ReorderFunctions.h
++++ b/bolt/include/bolt/Passes/ReorderFunctions.h
+@@ -46,6 +46,7 @@ public:
+     RT_HFSORT_PLUS,
+     RT_CDSORT,
+     RT_PETTIS_HANSEN,
++    RT_C3,
+     RT_RANDOM,
+     RT_USER
+   };
+diff --git a/bolt/lib/Passes/C3Sort.cpp b/bolt/lib/Passes/C3Sort.cpp
+new file mode 100644
+index 0000000..b9f1af7
+--- /dev/null
++++ b/bolt/lib/Passes/C3Sort.cpp
+@@ -0,0 +1,244 @@
++//===- bolt/Passes/C3Sort.cpp - Call-Chain Clustering ---------------------===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// Implementation of the Call-Chain Clustering (C^3) algorithm for function
++// reordering, adapted to BOLT's call graph and hot/cold function sizes.
++//
++// Reference: G. Ottoni and B. Maher, "Optimizing Function Placement for
++// Large-Scale Data-Center Applications", CGO 2017.
++//
++//===----------------------------------------------------------------------===//
++
++#include "bolt/Passes/HFSort.h"
++#include "llvm/ADT/STLExtras.h"
++#include "llvm/Support/Debug.h"
++#include "llvm/Support/Format.h"
++#include "llvm/Support/raw_ostream.h"
++
++#include <algorithm>
++#include <cmath>
++#include <numeric>
++#include <vector>
++
++#define DEBUG_TYPE "c3"
++
++using namespace llvm;
++
++namespace llvm {
++namespace bolt {
++
++namespace {
++
++using NodeId = CallGraph::NodeId;
++
++// The maximum amount by which the density of a cluster can degrade when
++// merging another cluster into it.
++constexpr double MaxDensityDegradation = 8.0;
++
++struct Edge {
++  NodeId From = CallGraph::InvalidId;
++  double Weight = 0.0;
++};
++
++struct C3Cluster {
++  NodeId Next;
++  NodeId Prev;
++  uint64_t Size = 0;
++  double Weight = 0.0;
++  double Samples = 0.0;
++  double InitialWeight = 0.0;
++  Edge BestPred;
++
++  C3Cluster(NodeId Id, uint64_t Size) : Next(Id), Prev(Id), Size(Size) {}
++
++  // Blend execution-count density with incoming-edge density.  Pure
++  // execution-count density behaves like HFSort; pure edge density is the
++  // textbook C3 objective.  BOLT's post-link profiles are usually better
++  // served by a sample-weighted blend.
++  double blendedDensity(double Alpha) const {
++    if (Size == 0)
++      return 0.0;
++    return (Alpha * Samples + (1.0 - Alpha) * Weight) /
++           static_cast<double>(Size);
++  }
++};
++
++} // end anonymous namespace
++
++std::vector<Cluster> callChainClustering(const CallGraph &Cg, double Alpha) {
++  const size_t NumNodes = Cg.numNodes();
++  std::vector<C3Cluster> Clusters;
++  Clusters.reserve(NumNodes);
++  for (NodeId F = 0; F < NumNodes; ++F) {
++    Clusters.emplace_back(F, Cg.size(F));
++    Clusters.back().Samples = static_cast<double>(Cg.samples(F));
++  }
++
++  // Build the weighted directed call graph. The weight of a cluster is the
++  // sum of the weights of all incoming call edges.
++  for (const CallGraph::Arc &Arc : Cg.arcs()) {
++    const NodeId From = Arc.src();
++    const NodeId To = Arc.dst();
++    if (From == To)
++      continue;
++    const double Weight = Arc.weight();
++    if (Weight <= 0.0)
++      continue;
++    Clusters[To].Weight += Weight;
++    if (Clusters[To].BestPred.From == CallGraph::InvalidId ||
++        Clusters[To].BestPred.Weight < Weight) {
++      Clusters[To].BestPred.From = From;
++      Clusters[To].BestPred.Weight = Weight;
++    }
++  }
++  for (C3Cluster &C : Clusters)
++    C.InitialWeight = C.Weight;
++
++  // Process clusters in decreasing density order.
++  std::vector<NodeId> Sorted;
++  Sorted.reserve(NumNodes);
++  for (NodeId F = 0; F < NumNodes; ++F)
++    if (Clusters[F].Size != 0 && Cg.samples(F) != 0)
++      Sorted.push_back(F);
++  llvm::stable_sort(Sorted, [&](NodeId A, NodeId B) {
++    return Clusters[A].blendedDensity(Alpha) >
++           Clusters[B].blendedDensity(Alpha);
++  });
++
++  // Union-find over cluster leaders.
++  std::vector<NodeId> Leaders(NumNodes);
++  std::iota(Leaders.begin(), Leaders.end(), 0);
++  auto getLeader = [&](NodeId V) {
++    while (Leaders[V] != V) {
++      Leaders[V] = Leaders[Leaders[V]];
++      V = Leaders[V];
++    }
++    return V;
++  };
++
++  for (NodeId L : Sorted) {
++    C3Cluster &C = Clusters[L];
++    if (C.Size == 0)
++      continue;
++
++    // Ignore an unlikely edge: it should account for at least 10% of the
++    // total incoming weight of the target cluster.
++    if (C.BestPred.From == CallGraph::InvalidId ||
++        C.BestPred.Weight * 10.0 <= C.InitialWeight)
++      continue;
++
++    const NodeId PredL = getLeader(C.BestPred.From);
++    if (PredL == L)
++      continue;
++
++    C3Cluster &Pred = Clusters[PredL];
++    if (Pred.Size == 0)
++      continue;
++    if (C.Size + Pred.Size > MaxClusterSize)
++      continue;
++
++    const double NewDensity =
++        (Alpha * (Pred.Samples + C.Samples) +
++         (1.0 - Alpha) * (Pred.Weight + C.Weight)) /
++        static_cast<double>(Pred.Size + C.Size);
++    if (NewDensity < Pred.blendedDensity(Alpha) / MaxDensityDegradation)
++      continue;
++
++    // Merge the two chains: ... -> PredTail -> CHead -> ... -> CTail -> ...
++    const NodeId PredTail = Pred.Prev;
++    const NodeId CTail = C.Prev;
++    Pred.Prev = CTail;
++    Clusters[CTail].Next = PredL;
++    C.Prev = PredTail;
++    Clusters[PredTail].Next = L;
++
++    Pred.Size += C.Size;
++    Pred.Weight += C.Weight;
++    Pred.Samples += C.Samples;
++    C.Size = 0;
++    C.Weight = 0.0;
++    C.Samples = 0.0;
++    Leaders[L] = PredL;
++
++    LLVM_DEBUG(dbgs() << "C3: merging cluster " << L << " into " << PredL
++                      << " (size " << Pred.Size << ", density "
++                      << format("%.4f", Pred.blendedDensity(Alpha)) << ")\n");
++  }
++
++  // Sort the remaining clusters by sample density and materialize them in
++  // order.  Textbook C3 uses the incoming-edge density here; for post-link
++  // BOLT profiles, execution-count density is a better proxy for the time
++  // spent in a cluster.
++  std::vector<NodeId> Remaining;
++  Remaining.reserve(NumNodes);
++  for (NodeId F = 0; F < NumNodes; ++F)
++    if (Clusters[F].Size != 0)
++      Remaining.push_back(F);
++  llvm::stable_sort(Remaining, [&](NodeId A, NodeId B) {
++    return Clusters[A].blendedDensity(Alpha) >
++           Clusters[B].blendedDensity(Alpha);
++  });
++
++  std::vector<Cluster> Result;
++  Result.reserve(Remaining.size());
++  for (NodeId Leader : Remaining) {
++    std::vector<NodeId> Targets;
++    NodeId I = Leader;
++    do {
++      Targets.push_back(I);
++      I = Clusters[I].Next;
++    } while (I != Leader);
++    Result.emplace_back(Targets, Cg);
++  }
++  return Result;
++}
++
++double computeHotSize(const CallGraph &Cg) {
++  double TotalSamples = 0.0;
++  for (size_t F = 0; F < Cg.numNodes(); ++F)
++    TotalSamples += static_cast<double>(Cg.samples(F));
++
++  // Sum the sizes of functions accounting for at least 0.1% of the profile.
++  // This is a conservative estimate of the hot instruction footprint.
++  double HotSize = 0.0;
++  for (size_t F = 0; F < Cg.numNodes(); ++F) {
++    if (static_cast<double>(Cg.samples(F)) * 1000.0 >= TotalSamples)
++      HotSize += Cg.size(F);
++  }
++  return HotSize;
++}
++
++double scoreLayout(const std::vector<Cluster> &Clusters, const CallGraph &Cg) {
++  std::vector<double> Addr(Cg.numNodes(), -1.0);
++  double TotalSize = 0.0;
++  for (const Cluster &C : Clusters) {
++    for (NodeId F : C.targets()) {
++      Addr[F] = TotalSize;
++      TotalSize += Cg.size(F);
++    }
++  }
++
++  double Score = 0.0;
++  double TotalWeight = 0.0;
++  for (const CallGraph::Arc &Arc : Cg.arcs()) {
++    const double Weight = Arc.weight();
++    if (Weight <= 0.0)
++      continue;
++    if (Addr[Arc.src()] < 0.0 || Addr[Arc.dst()] < 0.0)
++      continue;
++    const double SrcAddr = Addr[Arc.src()] + Arc.avgCallOffset();
++    const double DstAddr = Addr[Arc.dst()];
++    const double Dist = std::max(std::abs(SrcAddr - DstAddr), 1.0);
++    Score += Weight * std::pow(Dist, -0.25);
++    TotalWeight += Weight;
++  }
++  return TotalWeight == 0.0 ? 0.0 : Score / TotalWeight;
++}
++
++} // namespace bolt
++} // namespace llvm
+diff --git a/bolt/lib/Passes/CMakeLists.txt b/bolt/lib/Passes/CMakeLists.txt
+index a7514d4..042dc89 100644
+--- a/bolt/lib/Passes/CMakeLists.txt
++++ b/bolt/lib/Passes/CMakeLists.txt
+@@ -5,6 +5,7 @@ add_llvm_library(LLVMBOLTPasses
+   AsmDump.cpp
+   BinaryPasses.cpp
+   BranchLivenessUtils.cpp
++  C3Sort.cpp
+   CMOVConversion.cpp
+   CacheMetrics.cpp
+   DataflowAnalysis.cpp
+diff --git a/bolt/lib/Passes/ReorderFunctions.cpp b/bolt/lib/Passes/ReorderFunctions.cpp
+index d144209..7b20ebc 100644
+--- a/bolt/lib/Passes/ReorderFunctions.cpp
++++ b/bolt/lib/Passes/ReorderFunctions.cpp
+@@ -16,6 +16,7 @@
+ #include "llvm/ADT/STLExtras.h"
+ #include "llvm/ADT/StringMap.h"
+ #include "llvm/Support/CommandLine.h"
++#include "llvm/Support/Format.h"
+ #include "llvm/Transforms/Utils/CodeLayout.h"
+ #include <fstream>
+ 
+@@ -51,6 +52,8 @@ cl::opt<bolt::ReorderFunctions::ReorderType> ReorderFunctions(
+                           "pettis-hansen", "use Pettis-Hansen algorithm"),
+                clEnumValN(bolt::ReorderFunctions::RT_RANDOM, "random",
+                           "reorder functions randomly"),
++               clEnumValN(bolt::ReorderFunctions::RT_C3, "c3",
++                          "use Call-Chain Clustering (C3) algorithm"),
+                clEnumValN(bolt::ReorderFunctions::RT_USER, "user",
+                           "use function order specified by -function-order")),
+     cl::cat(BoltOptCategory));
+@@ -100,6 +103,30 @@ static cl::opt<bool> CgUseSplitHotSize(
+              "call graph functions"),
+     cl::init(false), cl::cat(BoltOptCategory));
+ 
++static cl::opt<bool> C3Guard(
++    "c3-guard",
++    cl::desc("fall back to hfsort when C3 does not improve the estimated "
++             "layout score"),
++    cl::init(true), cl::cat(BoltOptCategory));
++
++static cl::opt<double> C3MinGain(
++    "c3-min-gain",
++    cl::desc("minimum estimated layout score improvement (in percent) "
++             "required to use C3"),
++    cl::init(0.3), cl::cat(BoltOptCategory));
++
++static cl::opt<double> C3HotThreshold(
++    "c3-hot-threshold",
++    cl::desc("minimum hot instruction footprint (in bytes) required to use "
++             "C3"),
++    cl::init(81920.0), cl::cat(BoltOptCategory));
++
++static cl::opt<double> C3Alpha(
++    "c3-alpha",
++    cl::desc("blend weight between execution-count density (1.0) and "
++             "incoming-call-edge density (0.0) for C3"),
++    cl::init(0.7), cl::cat(BoltOptCategory));
++
+ } // namespace opts
+ 
+ namespace llvm {
+@@ -378,6 +405,9 @@ Error ReorderFunctions::runOnFunctions(BinaryContext &BC) {
+       case RT_PETTIS_HANSEN:
+         AlgName = "pettis-hansen";
+         break;
++      case RT_C3:
++        AlgName = "c3";
++        break;
+       case RT_RANDOM:
+         AlgName = "random";
+         break;
+@@ -509,6 +539,35 @@ Error ReorderFunctions::runOnFunctions(BinaryContext &BC) {
+   case RT_PETTIS_HANSEN:
+     Clusters = pettisAndHansen(Cg);
+     break;
++  case RT_C3: {
++    if (opts::C3Guard) {
++      const double HotSize = computeHotSize(Cg);
++      if (HotSize < opts::C3HotThreshold) {
++        BC.outs() << format("BOLT-INFO: C3 guard: hot code footprint %.1f KB "
++                            "< %.1f KB; falling back to hfsort\n",
++                            HotSize / 1024.0,
++                            opts::C3HotThreshold / 1024.0);
++        Clusters = clusterize(Cg);
++        break;
++      }
++    }
++    Clusters = callChainClustering(Cg, opts::C3Alpha);
++    if (opts::C3Guard && !Clusters.empty()) {
++      std::vector<Cluster> Hf = clusterize(Cg);
++      const double C3Score = scoreLayout(Clusters, Cg);
++      const double HfScore = scoreLayout(Hf, Cg);
++      const double Gain =
++          HfScore > 0.0 ? (C3Score / HfScore - 1.0) * 100.0 : 0.0;
++      BC.outs() << format("BOLT-INFO: C3 layout score %.6f vs hfsort %.6f "
++                          "(gain %.2f%%)\n",
++                          C3Score, HfScore, Gain);
++      if (Gain < opts::C3MinGain) {
++        BC.outs() << "BOLT-INFO: C3 guard: falling back to hfsort\n";
++        Clusters = std::move(Hf);
++      }
++    }
++    break;
++  }
+   case RT_RANDOM:
+     std::srand(opts::RandomSeed);
+     Clusters = randomClusters(Cg);

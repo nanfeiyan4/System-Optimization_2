@@ -1,0 +1,25 @@
+BOLT-INFO: shared object or position-independent executable detected
+BOLT-INFO: Target architecture: x86_64
+BOLT-INFO: BOLT version: <unknown>
+BOLT-INFO: first alloc address is 0x0
+BOLT-INFO: creating new program header table at address 0x800000, offset 0x800000
+BOLT-WARNING: debug info will be stripped from the binary. Use -update-debug-sections to keep it.
+BOLT-INFO: enabling relocation mode
+BOLT-INFO: enabling lite mode
+BOLT-WARNING: split function detected on input : bytearray_richcompare.cold. The support is limited in relocation mode
+BOLT-INFO: pre-processing profile using branch profile reader
+BOLT-INFO: forcing -jump-tables=move as PIC jump table was detected in function _PyToken_TwoChars
+BOLT-INFO: 1816 out of 6096 functions in the binary (29.8%) have non-empty execution profile
+BOLT-INFO: 19 functions with profile could not be optimized
+BOLT-INFO: profile for 1 objects was ignored
+BOLT-INFO: profile quality metrics for the hottest 1000 functions (reporting top 5% values): function CFG discontinuity 0.00%; call graph flow conservation gap 0.00%; CFG flow conservation gap 0.00% (weighted) 0.00% (worst); exception handling usage 0.00% (of total BBEC) 0.00% (of total InvokeEC)
+BOLT-INFO: 22621 instructions were shortened
+BOLT-INFO: removed 7137 empty blocks
+BOLT-INFO: C3 guard: hot code footprint 6.4 KB < 80.0 KB; falling back to hfsort
+BOLT-INFO: SCTC: patched 61 tail calls (60 forward) tail calls (1 backward) from a total of 61 while removing 7 double jumps and removing 61 basic blocks totalling 305 bytes of code. CTCs total execution count is 10829007 and the number of times CTCs are taken is 7203179
+BOLT-INFO: padding code to 0xc00000 to accommodate hot text
+BOLT-INFO: patched build-id (flipped first and last bits)
+BOLT-INFO: setting _end to 0xc7a288
+BOLT-INFO: setting _end to 0xc7a288
+BOLT-INFO: setting __hot_start to 0xa00000
+BOLT-INFO: setting __hot_end to 0xacddd2

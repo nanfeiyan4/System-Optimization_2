@@ -1,0 +1,62 @@
+==57582== Cachegrind, a high-precision tracing profiler
+==57582== Copyright (C) 2002-2017, and GNU GPL'd, by Nicholas Nethercote et al.
+==57582== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==57582== Command: ./st.c3final --size 10 --testset main /tmp/cgfb_c3.db
+==57582== 
+--57582-- warning: L3 cache found, using its data for the LL simulation.
+--57582-- warning: specified LL cache: line_size 64  assoc 11  total_size 34,603,008
+--57582-- warning: simulated LL cache: line_size 64  assoc 17  total_size 35,651,584
+-- Speedtest1 for SQLite 3.45.1 2024-01-30 16:01:20 e876e51a0ed5c5b3126f52e53204
+ 100 - 5000 INSERTs into table with no index.......................    0.518s
+ 110 - 5000 ordered INSERTS with one index/PK......................    0.470s
+ 120 - 5000 unordered INSERTS with one index/PK....................    0.454s
+ 130 - 25 SELECTS, numeric BETWEEN, unindexed......................    0.264s
+ 140 - 10 SELECTS, LIKE, unindexed.................................    0.471s
+ 142 - 10 SELECTS w/ORDER BY, unindexed............................    0.636s
+ 145 - 10 SELECTS w/ORDER BY and LIMIT, unindexed..................    0.409s
+ 150 - CREATE INDEX five times.....................................    0.416s
+ 160 - 1000 SELECTS, numeric BETWEEN, indexed......................    0.213s
+ 161 - 1000 SELECTS, numeric BETWEEN, PK...........................    0.200s
+ 170 - 1000 SELECTS, text BETWEEN, indexed.........................    0.417s
+ 180 - 5000 INSERTS with three indexes.............................    0.530s
+ 190 - DELETE and REFILL one table.................................    0.515s
+ 200 - VACUUM......................................................    0.481s
+ 210 - ALTER TABLE ADD COLUMN, and query...........................    0.048s
+ 230 - 1000 UPDATES, numeric BETWEEN, indexed......................    0.185s
+ 240 - 5000 UPDATES of individual rows.............................    0.304s
+ 250 - One big UPDATE of the whole 5000-row table..................    0.078s
+ 260 - Query added column after filling............................    0.012s
+ 270 - 1000 DELETEs, numeric BETWEEN, indexed......................    0.310s
+ 280 - 5000 DELETEs of individual rows.............................    0.314s
+ 290 - Refill two 5000-row tables using REPLACE....................    1.321s
+ 300 - Refill a 5000-row table using (b&1)==(a&1)..................    0.595s
+ 310 - 1000 four-ways joins........................................    0.691s
+ 320 - subquery in result set......................................    0.484s
+ 400 - 7000 REPLACE ops on an IPK..................................    0.497s
+ 410 - 7000 SELECTS on an IPK......................................    0.528s
+ 500 - 7000 REPLACE on TEXT PK.....................................    0.516s
+ 510 - 7000 SELECTS on a TEXT PK...................................    0.730s
+ 520 - 7000 SELECT DISTINCT........................................    0.317s
+ 980 - PRAGMA integrity_check......................................    1.114s
+ 990 - ANALYZE.....................................................    0.159s
+       TOTAL.......................................................   14.197s
+==57582== 
+==57582== I refs:        1,304,650,717
+==57582== I1  misses:        1,787,399
+==57582== LLi misses:            6,852
+==57582== I1  miss rate:          0.14%
+==57582== LLi miss rate:          0.00%
+==57582== 
+==57582== D refs:          541,626,134  (377,210,111 rd   + 164,416,023 wr)
+==57582== D1  misses:        4,750,233  (  3,936,306 rd   +     813,927 wr)
+==57582== LLd misses:           78,608  (      2,734 rd   +      75,874 wr)
+==57582== D1  miss rate:           0.9% (        1.0%     +         0.5%  )
+==57582== LLd miss rate:           0.0% (        0.0%     +         0.0%  )
+==57582== 
+==57582== LL refs:           6,537,632  (  5,723,705 rd   +     813,927 wr)
+==57582== LL misses:            85,460  (      9,586 rd   +      75,874 wr)
+==57582== LL miss rate:            0.0% (        0.0%     +         0.0%  )
+==57582== 
+==57582== Branches:        202,373,756  (181,735,654 cond +  20,638,102 ind)
+==57582== Mispredicts:      13,831,910  (  7,484,614 cond +   6,347,296 ind)
+==57582== Mispred rate:            6.8% (        4.1%     +        30.8%   )

@@ -1,0 +1,24 @@
+BOLT-INFO: shared object or position-independent executable detected
+BOLT-INFO: Target architecture: x86_64
+BOLT-INFO: BOLT version: <unknown>
+BOLT-INFO: first alloc address is 0x0
+BOLT-INFO: creating new program header table at address 0x200000, offset 0x200000
+BOLT-WARNING: debug info will be stripped from the binary. Use -update-debug-sections to keep it.
+BOLT-INFO: enabling relocation mode
+BOLT-INFO: enabling lite mode
+BOLT-WARNING: split function detected on input : sqlite3_db_status.cold. The support is limited in relocation mode
+BOLT-INFO: pre-processing profile using branch profile reader
+BOLT-INFO: forcing -jump-tables=move as PIC jump table was detected in function sqlite3VdbeSerialGet/1(*2)
+BOLT-INFO: 649 out of 1621 functions in the binary (40.0%) have non-empty execution profile
+BOLT-INFO: 13 functions with profile could not be optimized
+BOLT-INFO: profile for 1 objects was ignored
+BOLT-INFO: profile quality metrics for the hottest 649 functions (reporting top 5% values): function CFG discontinuity 0.00%; call graph flow conservation gap 0.00%; CFG flow conservation gap 0.00% (weighted) 0.00% (worst); exception handling usage 0.00% (of total BBEC) 0.00% (of total InvokeEC)
+BOLT-INFO: 12348 instructions were shortened
+BOLT-INFO: removed 3095 empty blocks
+BOLT-INFO: C3 layout score 0.189483 vs hfsort 0.188792 (gain 0.37%)
+BOLT-INFO: SCTC: patched 91 tail calls (87 forward) tail calls (4 backward) from a total of 91 while removing 1 double jumps and removing 72 basic blocks totalling 360 bytes of code. CTCs total execution count is 8268524 and the number of times CTCs are taken is 211665
+BOLT-INFO: padding code to 0x600000 to accommodate hot text
+BOLT-INFO: patched build-id (flipped first and last bits)
+BOLT-INFO: setting _end to 0x629878
+BOLT-INFO: setting __hot_start to 0x400000
+BOLT-INFO: setting __hot_end to 0x47de0a

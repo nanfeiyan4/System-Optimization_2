@@ -1,0 +1,25 @@
+# C3-SW reproduction report
+
+llvm-bolt:   LLVM version 24.0.0git
+
+== SQLite speedtest1: HFSort vs C3-SW ==
+-- C3 guard decision --
+BOLT-INFO: C3 layout score 0.189483 vs hfsort 0.188792 (gain 0.37%)
+wall median: hfsort=712ms c3=720ms
+-- cachegrind hfsort --
+==104== I refs:        1,313,929,237
+==104== I1  misses:        1,770,222
+-- cachegrind c3 --
+==106== I refs:        1,313,928,712
+==106== I1  misses:        1,552,218
+SQLite results stored in results
+
+== CPython: C3-SW guard should fall back to HFSort ==
+-- C3 guard decision --
+BOLT-INFO: C3 guard: hot code footprint 6.4 KB < 80.0 KB; falling back to hfsort
+-- .text hashes (must match) --
+f3679c7d61f990403c1d45634dea345fb7a1c5bd0505aafe65321e735079e0b4  results/py.hfsort.text
+f3679c7d61f990403c1d45634dea345fb7a1c5bd0505aafe65321e735079e0b4  results/py.c3.text
+-- smoke test --
+outputs identical
+Python results stored in results
