@@ -45,11 +45,12 @@ byte-identical to HFSort.
 
 ## Rebuild from source
 
-The patch is in `../patch/c3-sort.patch`. To rebuild the image from scratch:
+The patch is in `../patch/c3-sort.patch`. `Dockerfile` needs `rootfs.tar.gz`,
+which is stored in three `<100 MB` parts:
 
 ```bash
-docker build -t c3-bolt -f Dockerfile .
+bash join_rootfs.sh
+docker build -t c3-bolt .
 ```
 
-`Dockerfile` uses `rootfs.tar.gz` (an Ubuntu 24.04 minimal root filesystem with
-the binaries and workloads) so the build does not need network access.
+`join_rootfs.sh` reassembles the root filesystem and verifies its SHA-256.

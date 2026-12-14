@@ -3,7 +3,7 @@
 **Project:** a new function-placement optimization for LLVM BOLT
 **Base:** LLVM `main` (24.0.0git), mirror commit `50f170b75e5046559819b638cb31fc2184affe08` (2026-12-04)
 **Patch:** `patch/c3-sort.patch` (5 files, +318 lines)
-**Docker:** `docker/c3-bolt-image.tar.gz` (prebuilt) and `docker/Dockerfile` (reproducible build)
+**Docker:** `docker/c3-bolt-image.tar.gz.part-*` (prebuilt, split into 3 parts) and `docker/Dockerfile` (reproducible build)
 
 ---
 
@@ -240,9 +240,21 @@ The guard forgoes the small CPython gains and rejects the large llvm-bolt regres
 
 ### Docker (recommended)
 
+The 200 MB image is stored in three parts. Reassemble and verify it first:
+
 ```
-docker load -i c3-bolt-image.tar.gz
-docker run --rm c3-bolt:latest /opt/bolt/scripts/run_all.sh
+bash docker/join_image.sh
+docker load -i docker/c3-bolt-image.tar.gz
+docker run --rm c3-bolt:latest
+```
+
+To rebuild the image from `docker/Dockerfile`, reassemble the build root
+filesystem (also split into three parts) and build:
+
+```
+bash docker/join_rootfs.sh
+cd docker
+docker build -t c3-bolt .
 ```
 
 The image contains:
@@ -265,7 +277,7 @@ cmake -S llvm -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
 ninja -C build llvm-bolt merge-fdata
 ```
 
-Then follow the commands in `scripts/run_sqlite.sh` / `run_python.sh` outside the container.
+Then follow the commands in `docker/scripts/run_sqlite.sh` / `run_python.sh` outside the container.
 
 ### Repro profile
 

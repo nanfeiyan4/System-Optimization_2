@@ -29,7 +29,8 @@ DESIGN.md                    problem / design / implementation / experiments / l
 docker/c3-bolt-image.tar.gz.part-*  prebuilt image, split into 3 parts (GitHub 100 MB limit)
 docker/join_image.sh         reassemble and verify the image
 docker/Dockerfile            reproducible image definition (FROM scratch)
-docker/rootfs.tar.gz         root filesystem used by the Dockerfile
+docker/rootfs.tar.gz.part-*  root filesystem for Dockerfile rebuild, split into 3 parts
+docker/join_rootfs.sh        reassemble and verify the root filesystem
 docker/scripts/             host-side reproduction scripts
 results/                     raw host and Docker experiment logs
 ```
@@ -47,6 +48,17 @@ result. The image is also available unsplit on the project server.
 
 The container prints the guard decision, cachegrind I1 numbers, wall time, and
 the fallback `.text` hashes. Results are written under `/opt/bolt/results/`.
+
+## Rebuild the Docker image
+
+The `Dockerfile` needs the build root filesystem, which is also kept in three
+parts. Reassemble it before building:
+
+```bash
+bash docker/join_rootfs.sh
+cd docker
+docker build -t c3-bolt .
+```
 
 ## Apply the patch
 
